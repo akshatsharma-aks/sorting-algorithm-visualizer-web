@@ -1,0 +1,242 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<title>Sorting Algorithm Visualizer</title>
+
+<style>
+    body {
+        margin: 0;
+        background: #000;
+        color: #fff;
+        font-family: Arial, sans-serif;
+        text-align: center;
+    }
+
+    h1 {
+        margin: 15px 0;
+    }
+
+    .controls {
+        margin: 10px 0;
+    }
+
+    select, input, button {
+        padding: 6px;
+        margin: 5px;
+        font-size: 14px;
+    }
+
+    button {
+        border: none;
+        cursor: pointer;
+        color: white;
+    }
+
+    .generate { background: #007acc; }
+    .start { background: green; }
+    .stop { background: red; }
+
+    /* ===== STATS ABOVE CANVAS ===== */
+    .stats {
+        display: flex;
+        justify-content: center;
+        gap: 40px;
+        margin: 15px 0 10px;
+    }
+
+    .stat-box {
+        background: #111;
+        padding: 10px 20px;
+        border-radius: 6px;
+        min-width: 120px;
+    }
+
+    .stat-box strong {
+        display: block;
+        color: #00bcd4;
+        font-size: 14px;
+    }
+
+    .stat-box span {
+        font-size: 20px;
+        font-weight: bold;
+    }
+
+    canvas {
+        background: white;
+        border-radius: 5px;
+        margin-bottom: 20px;
+    }
+</style>
+</head>
+
+<body>
+
+<h1>Sorting Algorithm Visualizer</h1>
+
+<div class="controls">
+    <select id="algorithm">
+        <option>Bubble Sort</option>
+        <option>Selection Sort</option>
+        <option>Insertion Sort</option>
+    </select>
+
+    Speed:
+    <input type="range" id="speed" min="10" max="1000" value="150">
+
+    <br>
+
+    <input type="text" id="arrayInput" placeholder="Enter numbers: 5,3,8,2">
+    <br>
+
+    <button class="generate" onclick="generateArray()">Generate Array</button>
+    <button class="start" onclick="startSorting()">Start Sorting</button>
+    <button class="stop" onclick="stopSorting()">Stop</button>
+</div>
+
+<!-- ===== STATS ABOVE CANVAS ===== -->
+<div class="stats">
+    <div class="stat-box">
+        <strong>Comparisons</strong>
+        <span id="comparisons">0</span>
+    </div>
+    <div class="stat-box">
+        <strong>Swaps</strong>
+        <span id="swaps">0</span>
+    </div>
+    <div class="stat-box">
+        <strong>Time (sec)</strong>
+        <span id="time">0</span>
+    </div>
+</div>
+
+<canvas id="canvas" width="800" height="400"></canvas>
+
+<script>
+let array = [];
+let comparisons = 0;
+let swaps = 0;
+let shouldStop = false;
+let startTime = 0;
+
+const canvas = document.getElementById("canvas");
+const ctx = canvas.getContext("2d");
+
+function sleep(ms) {
+    return new Promise(resolve => setTimeout(resolve, ms));
+}
+
+function drawArray(colors = []) {
+    ctx.clearRect(0, 0, canvas.width, canvas.height);
+    let barWidth = canvas.width / array.length;
+    let maxVal = Math.max(...array);
+
+    for (let i = 0; i < array.length; i++) {
+        let height = (array[i] / maxVal) * 350;
+        ctx.fillStyle = colors[i] || "gray";
+        ctx.fillRect(
+            i * barWidth,
+            canvas.height - height,
+            barWidth - 2,
+            height
+        );
+    }
+}
+
+function updateStats() {
+    document.getElementById("comparisons").innerText = comparisons;
+    document.getElementById("swaps").innerText = swaps;
+    document.getElementById("time").innerText =
+        ((Date.now() - startTime) / 1000).toFixed(2);
+}
+
+function generateArray() {
+    const input = document.getElementById("arrayInput").value;
+    comparisons = swaps = 0;
+    updateStats();
+
+    if (input) {
+        array = input.split(",").map(Number);
+    } else {
+        array = Array.from({ length: 30 }, () =>
+            Math.floor(Math.random() * 90) + 10
+        );
+    }
+    drawArray();
+}
+
+async function bubbleSort(delay) {
+    for (let i = 0; i < array.length; i++) {
+        for (let j = 0; j < array.length - i - 1; j++) {
+            if (shouldStop) return;
+            comparisons++;
+            drawArray(array.map((_, x) =>
+                x === j || x === j + 1 ? "red" : "gray"
+            ));
+            await sleep(delay);
+            if (array[j] > array[j + 1]) {
+                [array[j], array[j + 1]] = [array[j + 1], array[j]];
+                swaps++;
+            }
+            updateStats();
+        }
+    }
+}
+
+async function selectionSort(delay) {
+    for (let i = 0; i < array.length; i++) {
+        let min = i;
+        for (let j = i + 1; j < array.length; j++) {
+            if (shouldStop) return;
+            comparisons++;
+            if (array[j] < array[min]) min = j;
+            drawArray(array.map((_, x) =>
+                x === j || x === min ? "red" : "gray"
+            ));
+            await sleep(delay);
+            updateStats();
+        }
+        [array[i], array[min]] = [array[min], array[i]];
+        swaps++;
+    }
+}
+
+async function insertionSort(delay) {
+    for (let i = 1; i < array.length; i++) {
+        let key = array[i];
+        let j = i - 1;
+        while (j >= 0 && array[j] > key) {
+            if (shouldStop) return;
+            comparisons++;
+            array[j + 1] = array[j];
+            swaps++;
+            j--;
+            drawArray();
+            await sleep(delay);
+            updateStats();
+        }
+        array[j + 1] = key;
+    }
+}
+
+async function startSorting() {
+    shouldStop = false;
+    startTime = Date.now();
+    let algo = document.getElementById("algorithm").value;
+    let delay = document.getElementById("speed").value;
+
+    if (algo === "Bubble Sort") await bubbleSort(delay);
+    if (algo === "Selection Sort") await selectionSort(delay);
+    if (algo === "Insertion Sort") await insertionSort(delay);
+
+    drawArray(array.map(() => "green"));
+}
+
+function stopSorting() {
+    shouldStop = true;
+}
+</script>
+
+</body>
+</html>
